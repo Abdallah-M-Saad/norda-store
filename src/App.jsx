@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getProducts, createOrder } from "./services/api";
 import "./App.css";
 
@@ -30,16 +29,19 @@ const slides = [
 const categories = [
   {
     title: "Living Room",
+    filterCategory: "Furniture",
     image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1000&q=85",
     number: "01",
   },
   {
     title: "Bedroom",
+    filterCategory: "Decor",
     image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1000&q=85",
     number: "02",
   },
   {
     title: "Lighting",
+    filterCategory: "Lighting",
     image: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=1000&q=85",
     number: "03",
   },
@@ -113,6 +115,14 @@ const arText = {
   "Elegant Table Lamp": "مصباح طاولة أنيق",
   "Natural Ceramic Vase": "مزهرية سيراميك طبيعية",
   "Wooden Design Chair": "كرسي خشبي عصري",
+  "Linen Lounge Chair": "كرسي كتان مريح",
+  "Minimal Sofa": "أريكة بسيطة",
+  "Oak Coffee Table": "طاولة قهوة بلوط",
+  "Ceramic Pendant": "مصباح سيراميك معلق",
+  "Modern Floor Lamp": "مصباح أرضي عصري",
+  "Decorative Vase": "مزهرية ديكور",
+  "Soft Cushion": "وسادة ناعمة",
+  "Natural Wall Art": "لوحة جدارية طبيعية",
   "BEST SELLER": "الأكثر مبيعًا",
   NEW: "جديد",
   POPULAR: "الأكثر رواجًا",
@@ -169,6 +179,7 @@ const arText = {
   "Loading products...": "جاري تحميل المنتجات...",
   "Could not load products. Make sure the Fake API is running.": "تعذر تحميل المنتجات. تأكد من تشغيل Fake API.",
   "Product added to your bag": "تمت إضافة المنتج إلى السلة",
+  "Please enter your name": "من فضلك أدخل الاسم بالكامل",
   "WELCOME BACK": "مرحبًا بعودتك",
   "CREATE ACCOUNT": "إنشاء حساب جديد",
   "SIGN IN": "تسجيل الدخول",
@@ -193,7 +204,6 @@ const arText = {
   "Open menu": "فتح القائمة",
   "Close menu": "إغلاق القائمة",
 };
-
 
 const fallbackProducts = [
   { id: "norda-1", name: "Linen Lounge Chair", price: 420, category: "Furniture", image: "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=900&q=85", tag: "BEST SELLER" },
@@ -264,6 +274,7 @@ function App() {
   );
 
   const [notice, setNotice] = useState("");
+  const noticeTimerRef = useRef(null);
 
   const ar = lang === "ar";
   const t = (value) => (ar ? arText[value] || value : value);
@@ -284,7 +295,6 @@ function App() {
         setProductsError("");
       })
       .catch(() => {
-        // Keep the store usable even when the local Fake API is offline.
         setProducts(fallbackProducts);
         setProductsError("");
       })
@@ -317,6 +327,22 @@ function App() {
   }, [user]);
 
   useEffect(() => {
+    const anyOverlayOpen = cartOpen || authOpen || checkoutOpen;
+    document.body.style.overflow = anyOverlayOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [cartOpen, authOpen, checkoutOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const elements = document.querySelectorAll(".reveal, .reveal-image");
 
     if (!("IntersectionObserver" in window)) {
@@ -342,8 +368,11 @@ function App() {
   }, [category, lang, products]);
 
   const showNotice = (message) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
     setNotice(message);
-    setTimeout(() => setNotice(""), 3000);
+    noticeTimerRef.current = setTimeout(() => setNotice(""), 3000);
   };
 
   const addToCart = (product) => {
@@ -460,15 +489,17 @@ function App() {
 
     if (cart.length === 0) return;
 
+    const orderPayload = {
+      customer: checkoutForm,
+      userEmail: user?.email || "guest@norda.local",
+      items: cart,
+      total,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+
     try {
-      const order = await createOrder({
-        customer: checkoutForm,
-        userEmail: user?.email || "guest@norda.local",
-        items: cart,
-        total,
-        status: "pending",
-        createdAt: new Date().toISOString(),
-      });
+      const order = await createOrder(orderPayload);
 
       setCart([]);
       setCheckoutOpen(false);
@@ -481,13 +512,29 @@ function App() {
         payment: "cod",
       });
 
-      showNotice(
-        `${t("Order placed successfully")} #${order.id}`
-      );
+      showNotice(`${t("Order placed successfully")} #${order.id}`);
     } catch {
-      showNotice(
-        "Could not place order. Check that the Fake API is running."
+      const savedOrders = readStorage("norda-orders", []);
+      const localOrder = {
+        ...orderPayload,
+        id: `local-${Date.now().toString().slice(-5)}`,
+      };
+      localStorage.setItem(
+        "norda-orders",
+        JSON.stringify([localOrder, ...(Array.isArray(savedOrders) ? savedOrders : [])])
       );
+
+      setCart([]);
+      setCheckoutOpen(false);
+      setCartOpen(false);
+      setCheckoutForm({
+        name: "",
+        phone: "",
+        address: "",
+        payment: "cod",
+      });
+
+      showNotice(`${t("Order placed successfully")} #${localOrder.id}`);
     }
   };
 
@@ -652,7 +699,11 @@ function App() {
               </h2>
             </div>
 
-            <a href="#shop" className="view-link">
+            <a
+              href="#shop"
+              className="view-link"
+              onClick={() => setCategory("All")}
+            >
               {t("VIEW ALL PRODUCTS")} <span>↗</span>
             </a>
           </div>
@@ -745,7 +796,11 @@ function App() {
               </h2>
             </div>
 
-            <a href="#shop" className="view-link">
+            <a
+              href="#shop"
+              className="view-link"
+              onClick={() => setCategory("All")}
+            >
               {t("EXPLORE ALL")} <span>↗</span>
             </a>
           </div>
@@ -757,6 +812,7 @@ function App() {
                 className="collection-card reveal"
                 key={item.number}
                 style={{ "--reveal-delay": `${index * 100}ms` }}
+                onClick={() => setCategory(item.filterCategory)}
               >
                 <img
                   className="reveal-image"
@@ -901,7 +957,9 @@ function App() {
 
           <div className="footer-column">
             <h4>{t("EXPLORE")}</h4>
-            <a href="#shop">{t("Shop all")}</a>
+            <a href="#shop" onClick={() => setCategory("All")}>
+              {t("Shop all")}
+            </a>
             <a href="#collections">{t("COLLECTIONS")}</a>
             <a href="#about">{t("Our story")}</a>
           </div>
@@ -978,19 +1036,24 @@ function App() {
 
                         <div className="quantity-control">
                           <button
+                            type="button"
                             onClick={() => updateQuantity(product.id, -1)}
+                            aria-label="Decrease quantity"
                           >
                             −
                           </button>
                           <span>{product.quantity}</span>
                           <button
+                            type="button"
                             onClick={() => updateQuantity(product.id, 1)}
+                            aria-label="Increase quantity"
                           >
                             +
                           </button>
                         </div>
 
                         <button
+                          type="button"
                           className="remove-item"
                           onClick={() => removeFromCart(product.id)}
                         >
@@ -1004,12 +1067,11 @@ function App() {
                 <div className="cart-total">
                   <div>
                     <span>{t("SUBTOTAL")}</span>
-                    <strong>${total.toLocaleString()}</strong>
+                    <strong>${total}</strong>
                   </div>
-
                   <p>{t("Shipping calculated at checkout.")}</p>
-
                   <button
+                    type="button"
                     onClick={() => {
                       setCartOpen(false);
                       setCheckoutOpen(true);
@@ -1024,40 +1086,40 @@ function App() {
         </div>
       )}
 
-      {/* LOGIN AND REGISTER */}
+      {/* AUTH MODAL */}
       {authOpen && (
         <div
           className="modal-overlay"
           onClick={() => setAuthOpen(false)}
         >
-          <section
+          <div
             className="store-modal"
             onClick={(event) => event.stopPropagation()}
           >
             <button
+              type="button"
               className="modal-close"
               onClick={() => setAuthOpen(false)}
+              aria-label="Close"
             >
               ✕
             </button>
 
-            <p className="eyebrow">NORDA ACCOUNT</p>
-
+            <p className="eyebrow">NORDA STUDIO</p>
             <h2>
-              {authMode === "login"
-                ? t("WELCOME BACK")
-                : t("CREATE ACCOUNT")}
+              {t(authMode === "login" ? "WELCOME BACK" : "CREATE ACCOUNT")}
             </h2>
 
             <div className="auth-switch">
               <button
+                type="button"
                 className={authMode === "login" ? "active" : ""}
                 onClick={() => setAuthMode("login")}
               >
                 {t("SIGN IN")}
               </button>
-
               <button
+                type="button"
                 className={authMode === "register" ? "active" : ""}
                 onClick={() => setAuthMode("register")}
               >
@@ -1065,17 +1127,14 @@ function App() {
               </button>
             </div>
 
-            <form className="store-form" onSubmit={submitAuth} autoComplete="on">
+            <form className="store-form" onSubmit={submitAuth}>
               {authMode === "register" && (
                 <input
+                  type="text"
                   placeholder={t("Full name")}
-                  autoComplete="name"
                   value={authForm.name}
                   onChange={(event) =>
-                    setAuthForm({
-                      ...authForm,
-                      name: event.target.value,
-                    })
+                    setAuthForm({ ...authForm, name: event.target.value })
                   }
                   required
                 />
@@ -1083,78 +1142,61 @@ function App() {
 
               <input
                 type="email"
-                autoComplete="email"
                 placeholder={t("Email address")}
                 value={authForm.email}
                 onChange={(event) =>
-                  setAuthForm({
-                    ...authForm,
-                    email: event.target.value,
-                  })
+                  setAuthForm({ ...authForm, email: event.target.value })
                 }
                 required
               />
 
               <input
                 type="password"
-                autoComplete={authMode === "login" ? "current-password" : "new-password"}
-                minLength="4"
                 placeholder={t("Password")}
                 value={authForm.password}
                 onChange={(event) =>
-                  setAuthForm({
-                    ...authForm,
-                    password: event.target.value,
-                  })
+                  setAuthForm({ ...authForm, password: event.target.value })
                 }
                 required
               />
 
               <button type="submit">
-                {authMode === "login"
-                  ? t("SIGN IN")
-                  : t("CREATE ACCOUNT")}
+                {t(authMode === "login" ? "SIGN IN" : "REGISTER")}
               </button>
             </form>
-
-            <p className="demo-note">
-              {ar
-                ? "حساب تجريبي محفوظ على هذا الجهاز فقط."
-                : "Demo account stored locally on this device only."}
-            </p>
-          </section>
+          </div>
         </div>
       )}
 
-      {/* CHECKOUT */}
+      {/* CHECKOUT MODAL */}
       {checkoutOpen && (
         <div
           className="modal-overlay"
           onClick={() => setCheckoutOpen(false)}
         >
-          <section
+          <div
             className="store-modal checkout-modal"
             onClick={(event) => event.stopPropagation()}
           >
             <button
+              type="button"
               className="modal-close"
               onClick={() => setCheckoutOpen(false)}
+              aria-label="Close"
             >
               ✕
             </button>
 
-            <p className="eyebrow">NORDA CHECKOUT</p>
+            <p className="eyebrow">{t("CHECKOUT")}</p>
             <h2>{t("CHECKOUT")}</h2>
 
             <form className="store-form" onSubmit={submitOrder}>
               <input
+                type="text"
                 placeholder={t("Full name")}
                 value={checkoutForm.name}
                 onChange={(event) =>
-                  setCheckoutForm({
-                    ...checkoutForm,
-                    name: event.target.value,
-                  })
+                  setCheckoutForm({ ...checkoutForm, name: event.target.value })
                 }
                 required
               />
@@ -1164,74 +1206,43 @@ function App() {
                 placeholder={t("Phone number")}
                 value={checkoutForm.phone}
                 onChange={(event) =>
-                  setCheckoutForm({
-                    ...checkoutForm,
-                    phone: event.target.value,
-                  })
+                  setCheckoutForm({ ...checkoutForm, phone: event.target.value })
                 }
                 required
               />
 
-              <textarea
+              <input
+                type="text"
                 placeholder={t("Delivery address")}
                 value={checkoutForm.address}
                 onChange={(event) =>
-                  setCheckoutForm({
-                    ...checkoutForm,
-                    address: event.target.value,
-                  })
+                  setCheckoutForm({ ...checkoutForm, address: event.target.value })
                 }
                 required
               />
 
-              <label className="payment-label">
-                {t("PAYMENT METHOD")}
-              </label>
+              <select
+                value={checkoutForm.payment}
+                onChange={(event) =>
+                  setCheckoutForm({ ...checkoutForm, payment: event.target.value })
+                }
+              >
+                <option value="cod">{t("Cash on delivery")}</option>
+                <option value="card">{t("Bank card (demo only)")}</option>
+              </select>
 
-              <label className="payment-option">
-                <input
-                  type="radio"
-                  name="payment"
-                  value="cod"
-                  checked={checkoutForm.payment === "cod"}
-                  onChange={(event) =>
-                    setCheckoutForm({
-                      ...checkoutForm,
-                      payment: event.target.value,
-                    })
-                  }
-                />
-                {t("Cash on delivery")}
-              </label>
-
-              <label className="payment-option">
-                <input
-                  type="radio"
-                  name="payment"
-                  value="card-demo"
-                  checked={checkoutForm.payment === "card-demo"}
-                  onChange={(event) =>
-                    setCheckoutForm({
-                      ...checkoutForm,
-                      payment: event.target.value,
-                    })
-                  }
-                />
-                {t("Bank card (demo only)")}
-              </label>
-
-              <div className="checkout-total">
+              <div className="checkout-summary">
                 <span>{t("ORDER TOTAL")}</span>
-                <strong>${total.toLocaleString()}</strong>
+                <strong>${total}</strong>
               </div>
 
               <button type="submit">{t("PLACE ORDER")}</button>
-            </form>
 
-            <p className="demo-note">
-              {t("No money is charged. This is a simulated checkout only.")}
-            </p>
-          </section>
+              <p className="demo-note">
+                {t("No money is charged. This is a simulated checkout only.")}
+              </p>
+            </form>
+          </div>
         </div>
       )}
     </div>
