@@ -1,0 +1,70 @@
+
+{
+  "products": [
+    {
+      "id": "1",
+      "name": "Cloud Lounge Chair",
+      "price": 280,
+      "category": "Furniture",
+      "image": "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=900&q=85",
+      "tag": "BEST SELLER"
+    },
+    {
+      "id": "2",
+      "name": "Nordic Wooden Stool",
+      "price": 120,
+      "category": "Furniture",
+      "image": "https://images.unsplash.com/photo-1503602642458-232111445657?w=900&q=85",
+      "tag": "NEW"
+    },
+    {
+      "id": "3",
+      "name": "Minimal Pendant Lamp",
+      "price": 95,
+      "category": "Lighting",
+      "image": "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=900&q=85",
+      "tag": "POPULAR"
+    },
+    {
+      "id": "4",
+      "name": "Ceramic Table Decor",
+      "price": 65,
+      "category": "Decor",
+      "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=900&q=85",
+      "tag": "NEW"
+    },
+    {
+      "id": "5",
+      "name": "Modern Living Sofa",
+      "price": 750,
+      "category": "Furniture",
+      "image": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=900&q=85",
+      "tag": "FEATURED"
+    },
+    {
+      "id": "6",
+      "name": "Elegant Table Lamp",
+      "price": 140,
+      "category": "Lighting",
+      "image": "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=900&q=85",
+      "tag": "POPULAR"
+    },
+    {
+      "id": "7",
+      "name": "Natural Ceramic Vase",
+      "price": 55,
+      "category": "Decor",
+      "image": "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?w=900&q=85",
+      "tag": "NEW"
+    },
+    {
+      "id": "8",
+      "name": "Wooden Design Chair",
+      "price": 320,
+      "category": "Furniture",
+      "image": "https://images.unsplash.com/photo-1598300056393-4aac492f4344?w=900&q=85",
+      "tag": "BEST SELLER"
+    }
+  ],
+  "orders": []
+}
